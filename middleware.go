@@ -122,6 +122,18 @@ func coreMiddleware(collector *Collector, cfg *Config, next http.Handler) http.H
 				trace.ResponseHeaders = respHeaders
 			}
 
+			// The framework adapters name the route themselves. With plain net/http,
+			// ServeMux leaves the matched pattern on the request, as "GET /users" or "/users".
+			if trace.RoutePattern == "" {
+				trace.RoutePattern = r.Pattern
+				if _, path, ok := strings.Cut(r.Pattern, " "); ok {
+					trace.RoutePattern = path
+				}
+				if trace.RoutePattern == "" {
+					trace.RoutePattern = r.URL.Path
+				}
+			}
+
 			// Record to collector
 			collector.Record(trace)
 		}()
