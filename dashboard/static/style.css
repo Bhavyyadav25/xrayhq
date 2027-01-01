@@ -633,8 +633,13 @@ code {
     margin-left: 8px;
 }
 
-/* Chart.js overrides */
-canvas { max-height: 250px; }
+/* Bar charts */
+.bar-chart { display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: 90px 1fr 50px; align-items: center; gap: 12px; }
+.bar-label { color: var(--text-secondary); font-size: 12px; }
+.bar-track { height: 14px; background: var(--bg-primary); border-radius: 3px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--accent); }
+.bar-count { text-align: right; font-size: 12px; }
 
 /* Responsive */
 @media (max-width: 1200px) {

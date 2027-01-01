@@ -41,11 +41,27 @@
 <div class="grid-2">
     <div class="card">
         <h3>Latency Distribution</h3>
-        <canvas id="latencyChart" height="200"></canvas>
+        <div class="bar-chart">
+            {{range .LatencyBuckets}}
+            <div class="bar-row">
+                <span class="bar-label">{{.label}}</span>
+                <span class="bar-track"><span class="bar-fill" style="width: {{.percent}}%"></span></span>
+                <span class="bar-count">{{.count}}</span>
+            </div>
+            {{end}}
+        </div>
     </div>
     <div class="card">
         <h3>Status Code Distribution</h3>
-        <canvas id="statusChart" height="200"></canvas>
+        <div class="bar-chart">
+            {{range .StatusDist}}
+            <div class="bar-row">
+                <span class="bar-label"><span class="status-code {{statusClass .code}}">{{.code}}</span></span>
+                <span class="bar-track"><span class="bar-fill" style="width: {{.percent}}%"></span></span>
+                <span class="bar-count">{{.count}}</span>
+            </div>
+            {{end}}
+        </div>
     </div>
 </div>
 
@@ -103,56 +119,4 @@
     </table>
 </div>
 
-<script>
-// Latency histogram
-const latencyCtx = document.getElementById('latencyChart').getContext('2d');
-new Chart(latencyCtx, {
-    type: 'bar',
-    data: {
-        labels: [{{range .LatencyBuckets}}"{{.label}}",{{end}}],
-        datasets: [{
-            label: 'Requests',
-            data: [{{range .LatencyBuckets}}{{.count}},{{end}}],
-            backgroundColor: 'rgba(99, 102, 241, 0.8)',
-            borderColor: 'rgba(99, 102, 241, 1)',
-            borderWidth: 1,
-            borderRadius: 4
-        }]
-    },
-    options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: {
-            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
-            x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
-        }
-    }
-});
-
-// Status code pie chart
-const statusCtx = document.getElementById('statusChart').getContext('2d');
-const statusColors = {
-    '200': '#22c55e', '201': '#22c55e', '204': '#22c55e',
-    '301': '#3b82f6', '302': '#3b82f6', '304': '#3b82f6',
-    '400': '#f59e0b', '401': '#f59e0b', '403': '#f59e0b', '404': '#f59e0b', '422': '#f59e0b',
-    '500': '#ef4444', '502': '#ef4444', '503': '#ef4444'
-};
-new Chart(statusCtx, {
-    type: 'doughnut',
-    data: {
-        labels: [{{range .StatusDist}}"{{.code}}",{{end}}],
-        datasets: [{
-            data: [{{range .StatusDist}}{{.count}},{{end}}],
-            backgroundColor: [{{range .StatusDist}}statusColors['{{.code}}'] || '#6b7280',{{end}}],
-            borderWidth: 0
-        }]
-    },
-    options: {
-        responsive: true,
-        plugins: {
-            legend: { position: 'bottom', labels: { color: '#94a3b8' } }
-        }
-    }
-});
-</script>
 {{end}}

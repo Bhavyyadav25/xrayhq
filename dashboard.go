@@ -156,7 +156,7 @@ var funcMap = template.FuncMap{
 type DashboardServer struct {
 	collector *Collector
 	config    *Config
-	templates *template.Template
+	templates map[string]*template.Template
 	mux       *http.ServeMux
 }
 
@@ -166,11 +166,17 @@ func NewDashboardServer(collector *Collector, config *Config) *http.Server {
 		config:    config,
 	}
 
-	tmpl, err := template.New("").Funcs(funcMap).ParseFS(dashboardFS, "dashboard/templates/*.html")
-	if err != nil {
-		panic(fmt.Sprintf("xrayhq: failed to parse templates: %v", err))
+	// Every page defines its own "content" block, so each one needs its own set.
+	// In a single shared set the last page parsed would replace all the others.
+	ds.templates = make(map[string]*template.Template)
+	for _, page := range []string{"routes", "route_detail", "request_detail", "live_tail", "alerts", "system"} {
+		name := page + ".html"
+		tmpl, err := template.New("").Funcs(funcMap).ParseFS(dashboardFS, "dashboard/templates/layout.html", "dashboard/templates/"+name)
+		if err != nil {
+			panic(fmt.Sprintf("xrayhq: failed to parse templates: %v", err))
+		}
+		ds.templates[name] = tmpl
 	}
-	ds.templates = tmpl
 
 	mux := http.NewServeMux()
 	ds.mux = mux
@@ -299,6 +305,8 @@ func (ds *DashboardServer) handleRouteDetail(w http.ResponseWriter, r *http.Requ
 
 	// Latency distribution for histogram
 	latencyBuckets := computeLatencyBuckets(rm.Latencies)
+	addPercents(latencyBuckets)
+	addPercents(statusDist)
 
 	data := map[string]interface{}{
 		"Route":           rm,
@@ -309,6 +317,21 @@ func (ds *DashboardServer) handleRouteDetail(w http.ResponseWriter, r *http.Requ
 		"Page":            "route_detail",
 	}
 	ds.render(w, "route_detail.html", data)
+}
+
+// addPercents gives each row its bar length, as a share of the total count.
+func addPercents(rows []map[string]interface{}) {
+	var total int64
+	for _, row := range rows {
+		total += row["count"].(int64)
+	}
+	for _, row := range rows {
+		percent := 0.0
+		if total > 0 {
+			percent = float64(row["count"].(int64)) * 100 / float64(total)
+		}
+		row["percent"] = percent
+	}
 }
 
 func computeLatencyBuckets(latencies []time.Duration) []map[string]interface{} {
@@ -325,7 +348,7 @@ func computeLatencyBuckets(latencies []time.Duration) []map[string]interface{} {
 		500 * time.Millisecond,
 		time.Second,
 	}
-	counts := make([]int, len(bucketLabels))
+	counts := make([]int64, len(bucketLabels))
 	for _, l := range latencies {
 		placed := false
 		for i, threshold := range bucketThresholds {
@@ -452,7 +475,7 @@ func (ds *DashboardServer) handleSSE(w http.ResponseWriter, r *http.Request) {
 
 func (ds *DashboardServer) render(w http.ResponseWriter, name string, data interface{}) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := ds.templates.ExecuteTemplate(w, name, data); err != nil {
+	if err := ds.templates[name].ExecuteTemplate(w, name, data); err != nil {
 		http.Error(w, fmt.Sprintf("Template error: %v", err), http.StatusInternalServerError)
 	}
 }
